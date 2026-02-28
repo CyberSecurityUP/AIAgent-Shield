@@ -1,0 +1,29 @@
+# Build stage
+FROM golang:1.22-alpine AS builder
+
+RUN apk add --no-cache git ca-certificates
+
+WORKDIR /src
+
+# Cache dependencies.
+COPY go.mod go.sum ./
+RUN go mod download
+
+# Build the control plane server binary.
+COPY . .
+RUN CGO_ENABLED=0 GOOS=linux go build \
+    -ldflags="-s -w" \
+    -o /agentshield-server \
+    ./cmd/agentshield-server
+
+# Runtime stage.
+FROM gcr.io/distroless/static:nonroot
+
+COPY --from=builder /agentshield-server /agentshield-server
+
+# Default port: 8080 (HTTP API).
+EXPOSE 8080
+
+USER nonroot:nonroot
+
+ENTRYPOINT ["/agentshield-server"]

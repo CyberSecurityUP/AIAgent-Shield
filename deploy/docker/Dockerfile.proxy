@@ -1,0 +1,29 @@
+# Build stage
+FROM golang:1.22-alpine AS builder
+
+RUN apk add --no-cache git ca-certificates
+
+WORKDIR /src
+
+# Cache dependencies.
+COPY go.mod go.sum ./
+RUN go mod download
+
+# Build the proxy binary.
+COPY . .
+RUN CGO_ENABLED=0 GOOS=linux go build \
+    -ldflags="-s -w" \
+    -o /agentshield-proxy \
+    ./cmd/agentshield-proxy
+
+# Runtime stage — distroless for minimal attack surface.
+FROM gcr.io/distroless/static:nonroot
+
+COPY --from=builder /agentshield-proxy /agentshield-proxy
+
+# Default ports: 9090 (HTTP), 9091 (gRPC).
+EXPOSE 9090 9091
+
+USER nonroot:nonroot
+
+ENTRYPOINT ["/agentshield-proxy"]

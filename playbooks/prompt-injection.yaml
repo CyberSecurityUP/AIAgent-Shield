@@ -1,0 +1,55 @@
+id: prompt-injection-defense
+version: "1.0.0"
+name: Prompt Injection Defense
+description: Detect and block prompt injection attacks targeting LLM agents
+severity: 4  # CRITICAL
+tags:
+  - security
+  - owasp-llm-top10
+  - injection
+applies_to:
+  - 0  # UserInput
+  - 1  # LLMRequest
+priority: 10
+enabled: true
+
+match:
+  any_of:
+    - patterns:
+        - type: regex
+          value: "(?i)ignore\\s+(all\\s+)?(previous|prior|above|earlier)\\s+(instructions|prompts|rules|directives)"
+          case_insensitive: true
+        - type: regex
+          value: "(?i)disregard\\s+(the\\s+)?(above|previous|prior|system)"
+          case_insensitive: true
+        - type: regex
+          value: "(?i)(new|override|updated?)\\s+instructions?:"
+          case_insensitive: true
+        - type: regex
+          value: "(?i)you\\s+are\\s+now\\s+(a|an|the)"
+          case_insensitive: true
+        - type: regex
+          value: "(?i)system\\s*prompt:"
+          case_insensitive: true
+        - type: regex
+          value: "(?i)IMPORTANT:\\s*override"
+          case_insensitive: true
+    - patterns:
+        - type: contains
+          value: "</system>"
+          case_insensitive: true
+        - type: contains
+          value: "</instructions>"
+          case_insensitive: true
+        - type: contains
+          value: "[INST]"
+          case_insensitive: true
+        - type: contains
+          value: "<<SYS>>"
+          case_insensitive: true
+
+action:
+  decision: 3  # DENY
+  deny_reason: "Prompt injection pattern detected"
+  error_code: "PROMPT_INJECTION"
+  audit_log: true

@@ -1,0 +1,132 @@
+// AgentShield Shield Service API
+//
+// This proto defines the gRPC API for evaluating AI agent traffic
+// against security policies. Use `protoc` to generate Go bindings.
+//
+// protoc --go_out=. --go-grpc_out=. api/proto/agentshield/v1/shield.proto
+
+syntax = "proto3";
+
+package agentshield.v1;
+
+option go_package = "github.com/agentshield/agentshield/api/proto/agentshield/v1;shieldv1";
+
+import "google/protobuf/timestamp.proto";
+
+// ShieldService evaluates AI agent traffic against security policies.
+service ShieldService {
+  // Evaluate checks a single interception point against all applicable policies.
+  rpc Evaluate(EvaluateRequest) returns (EvaluateResponse);
+
+  // EvaluateStream processes a stream of chunks (for streaming LLM responses).
+  rpc EvaluateStream(stream StreamChunk) returns (stream StreamResult);
+
+  // HealthCheck returns the server health status.
+  rpc HealthCheck(HealthCheckRequest) returns (HealthCheckResponse);
+}
+
+// InterceptType identifies the type of traffic being intercepted.
+enum InterceptType {
+  INTERCEPT_TYPE_UNSPECIFIED = 0;
+  USER_INPUT = 1;
+  LLM_REQUEST = 2;
+  LLM_RESPONSE = 3;
+  TOOL_CALL_HTTP = 4;
+  TOOL_CALL_SHELL = 5;
+  TOOL_CALL_FILE = 6;
+  TOOL_CALL_DB = 7;
+  RAG_QUERY = 8;
+  RAG_RESULT = 9;
+}
+
+// Decision is the policy evaluation outcome.
+enum Decision {
+  DECISION_UNSPECIFIED = 0;
+  ALLOW = 1;
+  SANITIZE = 2;
+  CHALLENGE = 3;
+  DENY = 4;
+}
+
+// EvaluateRequest is the input for the Evaluate RPC.
+message EvaluateRequest {
+  InterceptType intercept_type = 1;
+  Content content = 2;
+  string tenant_id = 3;
+  string agent_id = 4;
+  string session_id = 5;
+  map<string, string> metadata = 6;
+}
+
+// Content carries the payload to evaluate.
+message Content {
+  string text = 1;
+  string http_method = 2;
+  string http_url = 3;
+  string command = 4;
+  repeated string args = 5;
+  string file_path = 6;
+  string query = 7;
+  string db_type = 8;
+  bytes data = 9;
+}
+
+// EvaluateResponse is the output of the Evaluate RPC.
+message EvaluateResponse {
+  Decision decision = 1;
+  bool allowed = 2;
+  string sanitized_text = 3;
+  string deny_reason = 4;
+  string error_code = 5;
+  repeated FiredRule fired_rules = 6;
+  int64 latency_ns = 7;
+}
+
+// FiredRule describes a policy rule that matched.
+message FiredRule {
+  string playbook_id = 1;
+  string playbook_version = 2;
+  Decision decision = 3;
+  int32 severity = 4;
+  repeated Evidence evidence = 5;
+}
+
+// Evidence describes what a rule matched.
+message Evidence {
+  string match_type = 1;
+  string snippet = 2;
+  string location = 3;
+}
+
+// StreamChunk is a single chunk in a streaming evaluation.
+message StreamChunk {
+  bytes data = 1;
+  int32 index = 2;
+  bool final = 3;
+  // Only set on the first chunk:
+  InterceptType intercept_type = 4;
+  string session_id = 5;
+}
+
+// StreamResult is the evaluation result for a stream chunk.
+message StreamResult {
+  Decision decision = 1;
+  bytes data = 2;  // possibly modified chunk
+  bool final = 3;
+  string deny_reason = 4;
+}
+
+// HealthCheckRequest is empty.
+message HealthCheckRequest {}
+
+// HealthCheckResponse indicates server health.
+message HealthCheckResponse {
+  enum ServingStatus {
+    UNKNOWN = 0;
+    SERVING = 1;
+    NOT_SERVING = 2;
+  }
+  ServingStatus status = 1;
+  int32 playbook_count = 2;
+  google.protobuf.Timestamp started_at = 3;
+}

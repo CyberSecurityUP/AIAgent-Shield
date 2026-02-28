@@ -1,0 +1,98 @@
+version: "3.9"
+
+services:
+  # AgentShield proxy/sidecar — evaluates agent traffic against policies.
+  proxy:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile.proxy
+    ports:
+      - "9090:9090"   # HTTP REST API
+      - "9091:9091"   # gRPC-compatible API
+    volumes:
+      - playbooks:/data/playbooks
+      - bundles:/data/bundles
+    command:
+      - "-playbooks"
+      - "/data/playbooks"
+      - "-http"
+      - ":9090"
+      - "-grpc"
+      - ":9091"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "/agentshield-proxy", "-h"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  # AgentShield control plane server — policy management API.
+  server:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile.server
+    ports:
+      - "8080:8080"   # Management HTTP API
+    environment:
+      - AGENTSHIELD_DB_HOST=postgres
+      - AGENTSHIELD_DB_PORT=5432
+      - AGENTSHIELD_DB_NAME=agentshield
+      - AGENTSHIELD_DB_USER=agentshield
+      - AGENTSHIELD_DB_PASSWORD=agentshield
+      - AGENTSHIELD_REDIS_ADDR=redis:6379
+      - AGENTSHIELD_BUNDLE_STORAGE=/data/bundles
+    volumes:
+      - bundles:/data/bundles
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # PostgreSQL for control plane persistence.
+  postgres:
+    image: postgres:16-alpine
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: agentshield
+      POSTGRES_USER: agentshield
+      POSTGRES_PASSWORD: agentshield
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U agentshield"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # Redis for rate limiting and caching.
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # MinIO for bundle storage (S3-compatible).
+  minio:
+    image: minio/minio:latest
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    command: server /data --console-address ":9001"
+    volumes:
+      - miniodata:/data
+
+volumes:
+  pgdata:
+  bundles:
+  playbooks:
+  miniodata:

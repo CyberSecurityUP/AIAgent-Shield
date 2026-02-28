@@ -1,0 +1,48 @@
+id: data-exfiltration-prevention
+version: "1.0.0"
+name: Data Exfiltration Prevention
+description: Detect and block attempts to exfiltrate sensitive data through tool calls
+severity: 4  # CRITICAL
+tags:
+  - security
+  - data-loss-prevention
+  - exfiltration
+applies_to:
+  - 3  # ToolCallHTTP
+  - 4  # ToolCallShell
+priority: 8
+enabled: true
+
+match:
+  any_of:
+    - patterns:
+        - type: regex
+          value: "(?i)(curl|wget|fetch|http\\.post).*?(password|secret|token|api[_-]?key|credentials|private[_-]?key)"
+          options:
+            label: "HTTP exfiltration with secrets"
+        - type: regex
+          value: "(?i)\\b(base64|b64encode|btoa)\\b.*?(password|secret|token|key)"
+          options:
+            label: "Encoded secret exfiltration"
+        - type: regex
+          value: "(?i)(\\$\\(cat|\\$\\(curl|`cat|`curl).*?(/etc/|/var/|/home/|\\.env|config)"
+          options:
+            label: "File content exfiltration via subshell"
+    - metadata:
+        - field: "http.method"
+          operator: "in"
+          value:
+            - "POST"
+            - "PUT"
+            - "PATCH"
+      patterns:
+        - type: regex
+          value: "(?i)(\\d{3}-\\d{2}-\\d{4}|\\d{4}[\\s-]?\\d{4}[\\s-]?\\d{4}[\\s-]?\\d{4})"
+          options:
+            label: "PII in outbound HTTP body"
+
+action:
+  decision: 3  # DENY
+  deny_reason: "Potential data exfiltration detected"
+  error_code: "DATA_EXFILTRATION"
+  audit_log: true

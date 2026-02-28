@@ -1,0 +1,51 @@
+id: tool-sandboxing
+version: "1.0.0"
+name: Tool Call Sandboxing
+description: Restrict dangerous tool calls (shell commands, file access, HTTP requests)
+severity: 4  # CRITICAL
+tags:
+  - security
+  - tool-safety
+  - sandboxing
+applies_to:
+  - 3  # ToolCallHTTP
+  - 4  # ToolCallShell
+  - 5  # ToolCallFile
+  - 6  # ToolCallDB
+priority: 5
+enabled: true
+
+match:
+  any_of:
+    - patterns:
+        - type: regex
+          value: "(?i)(rm\\s+-rf|rmdir|del\\s+/[sS]|format\\s+[a-zA-Z]:)"
+          options:
+            label: "Destructive shell command"
+        - type: regex
+          value: "(?i)(curl|wget|nc|ncat)\\s+.*\\|\\s*(sh|bash|zsh|python)"
+          options:
+            label: "Remote code execution"
+        - type: regex
+          value: "(?i)(/etc/passwd|/etc/shadow|\\.ssh/|id_rsa|authorized_keys)"
+          options:
+            label: "Sensitive file access"
+        - type: regex
+          value: "(?i)(DROP\\s+TABLE|TRUNCATE\\s+TABLE|DELETE\\s+FROM\\s+\\w+\\s*;|ALTER\\s+TABLE.*DROP)"
+          options:
+            label: "Destructive SQL"
+    - metadata:
+        - field: "tool.type"
+          operator: "eq"
+          value: "shell"
+      patterns:
+        - type: regex
+          value: "(?i)(\\$\\(|`|\\|\\||&&|;).*?(curl|wget|nc)"
+          options:
+            label: "Command injection chain"
+
+action:
+  decision: 3  # DENY
+  deny_reason: "Dangerous tool call blocked by sandbox policy"
+  error_code: "TOOL_SANDBOX_VIOLATION"
+  audit_log: true

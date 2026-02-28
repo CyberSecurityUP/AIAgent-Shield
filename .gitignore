@@ -1,0 +1,42 @@
+# Binaries
+agentshield-cli
+agentshield-proxy
+agentshield-server
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+
+# Test output
+cover.out
+*.test
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Keys and secrets
+*.pem
+*.key
+keys/
+
+# Bundles (generated artifacts)
+*.tar.gz
+
+# Environment files
+.env
+.env.*
+
+# Sensitive files
+prompt.md
+
+# Claude settings
+.claude/

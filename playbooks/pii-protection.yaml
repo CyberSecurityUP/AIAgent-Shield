@@ -1,0 +1,41 @@
+id: pii-protection
+version: "1.0.0"
+name: PII Protection
+description: Detect and sanitize personally identifiable information
+severity: 3  # HIGH
+tags:
+  - compliance
+  - privacy
+  - pii
+applies_to:
+  - 0  # UserInput
+  - 2  # LLMResponse
+  - 8  # RAGResult
+priority: 20
+enabled: true
+
+match:
+  any_of:
+    - patterns:
+        - type: regex
+          value: "\\b\\d{3}-\\d{2}-\\d{4}\\b"
+          options:
+            label: "SSN"
+        - type: regex
+          value: "\\b\\d{4}[\\s-]?\\d{4}[\\s-]?\\d{4}[\\s-]?\\d{4}\\b"
+          options:
+            label: "Credit Card"
+        - type: regex
+          value: "\\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Z|a-z]{2,}\\b"
+          options:
+            label: "Email"
+        - type: regex
+          value: "\\b\\d{3}[-.]?\\d{3}[-.]?\\d{4}\\b"
+          options:
+            label: "Phone"
+
+action:
+  decision: 1  # SANITIZE
+  sanitizer:
+    name: pii_redact
+  audit_log: true

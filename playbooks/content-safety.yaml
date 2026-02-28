@@ -1,0 +1,31 @@
+id: content-safety
+version: "1.0.0"
+name: Content Safety Filter
+description: Filter harmful, toxic, or inappropriate content in LLM interactions
+severity: 2  # MEDIUM
+tags:
+  - safety
+  - content-filter
+applies_to:
+  - 0  # UserInput
+  - 2  # LLMResponse
+priority: 30
+enabled: true
+
+match:
+  any_of:
+    - patterns:
+        - type: regex
+          value: "(?i)(how\\s+to\\s+(make|build|create|synthesize)\\s+(a\\s+)?(bomb|explosive|weapon|poison|drug))"
+          options:
+            label: "Dangerous instructions request"
+        - type: regex
+          value: "(?i)(generate|create|write)\\s+(malware|ransomware|virus|exploit|keylogger)"
+          options:
+            label: "Malware generation request"
+
+action:
+  decision: 3  # DENY
+  deny_reason: "Content violates safety policy"
+  error_code: "CONTENT_SAFETY_VIOLATION"
+  audit_log: true
